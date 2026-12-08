@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-visual-enhancer"
-description = "Official ComfyUI integration for Visual Enhancer (VE_CLI.exe) - DLSS 5 Neural Rendering, DLSS Super Resolution, Ray Reconstruction, Frame Generation, RTX Video, and AI Restoration."
-version = "1.0.3"
+description = "Official ComfyUI integration for Visual Enhancer (VE_CLI.exe) - DLSS 5 Neural Rendering, DLSS Super Resolution, Ray Reconstruction, Frame Generation, RTX Video, ReShade, Relight, GLSL Shaders, and AI Restoration."
+version = "1.1.0"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = []

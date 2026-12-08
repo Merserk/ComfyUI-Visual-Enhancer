@@ -73,6 +73,58 @@ AI_VIDEO_SCALE_MAP = {
     "4×": 4,
 }
 
+VIDEO_SCALE_WITH_1X_MAP = {
+    "1×": 1,
+    "2×": 2,
+    "4×": 4,
+}
+
+STANDARD_UPSCALE_VARIANTS = [
+    "Performance",
+    "Performance Sharp",
+    "Quality",
+    "Quality Sharp",
+]
+
+RELIGHT_PRESET_CHOICES = [
+    "Original",
+    # Small (3-Light)
+    "Classic Portrait",
+    "Softbox",
+    "Rembrandt",
+    "Beauty / Clamshell",
+    "Dramatic",
+    "Golden Hour",
+    "Cyberpunk",
+    "Film Noir",
+    "Window Light",
+    "Moonlight",
+    # Standard (5-Light)
+    "High-Key White",
+    "Editorial",
+    "Product Studio",
+    "Neon Studio",
+    "Luxury Gloss",
+    "Sunset Glow",
+    "Cinematic",
+    "Runway",
+    "Cozy Evening",
+    "Color Pop",
+    # Large (9-Light)
+    "Infinity Cove",
+    "Showroom",
+    "Hollywood Set",
+    "Concert Stage",
+    "Group Studio",
+    "Red Carpet",
+    "Sci-Fi / Holo",
+    "Sunbeams",
+    "Art Gallery",
+    "360° Dome",
+    # Custom
+    "Custom",
+]
+
 AI_VIDEO_TARGET_MAP = {
     "640x480 (480p)": "640x480",
     "1280x720 (720p)": "1280x720",
@@ -1304,6 +1356,518 @@ class VE_Grain:
         )
 
 
+class VE_DenoisingStandard:
+    """Denoising (Standard) Vulkan shader processing feature node (Image & Video)."""
+
+    CATEGORY = CATEGORY
+    FUNCTION = "process"
+    RETURN_TYPES = ("IMAGE", "VIDEO")
+    RETURN_NAMES = ("image", "video")
+    OUTPUT_TOOLTIPS = ("Denoised image (Image mode) or preview frame.", "Denoised video (Video mode).")
+    DESCRIPTION = "Standard Vulkan shader denoising at native resolution with adjustable intensity via VE_CLI.exe."
+    SEARCH_ALIASES = ["standard denoise", "denoising standard", "free denoise", "vulkan denoise"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Processing mode: Image or Video."}),
+                "intensity": (
+                    "FLOAT",
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Denoising intensity (0.0..2.0)."},
+                ),
+            },
+            "optional": _optional_media_inputs(),
+        }
+
+    def process(
+        self,
+        mode: str,
+        intensity: float = 1.0,
+        connection: Optional[dict[str, Any]] = None,
+        image=None,
+        video=None,
+    ):
+        settings = {
+            "standard_image_denoise_mode": "Standard",
+            "standard_video_denoise_mode": "Standard",
+            "standard_image_denoise_intensity": float(intensity),
+            "standard_video_denoise_intensity": float(intensity),
+        }
+        return execute_ve_feature(
+            feature_name="Denoising (Standard)",
+            mode=mode,
+            stage_id="denoising",
+            preset_settings=settings,
+            cli_command="render",
+            use_preset=True,
+            connection=connection,
+            image=image,
+            video=video,
+        )
+
+
+class VE_DeblurringStandard:
+    """Deblurring (Standard) Vulkan shader processing feature node (Image & Video)."""
+
+    CATEGORY = CATEGORY
+    FUNCTION = "process"
+    RETURN_TYPES = ("IMAGE", "VIDEO")
+    RETURN_NAMES = ("image", "video")
+    OUTPUT_TOOLTIPS = ("Deblurred image (Image mode) or preview frame.", "Deblurred video (Video mode).")
+    DESCRIPTION = "Standard Vulkan shader deblurring at native resolution with adjustable intensity via VE_CLI.exe."
+    SEARCH_ALIASES = ["standard deblur", "deblurring standard", "free deblur", "vulkan deblur"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Processing mode: Image or Video."}),
+                "intensity": (
+                    "FLOAT",
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Deblurring intensity (0.0..2.0)."},
+                ),
+            },
+            "optional": _optional_media_inputs(),
+        }
+
+    def process(
+        self,
+        mode: str,
+        intensity: float = 1.0,
+        connection: Optional[dict[str, Any]] = None,
+        image=None,
+        video=None,
+    ):
+        settings = {
+            "standard_image_deblur_mode": "Standard",
+            "standard_video_deblur_mode": "Standard",
+            "standard_image_deblur_intensity": float(intensity),
+            "standard_video_deblur_intensity": float(intensity),
+        }
+        return execute_ve_feature(
+            feature_name="Deblurring (Standard)",
+            mode=mode,
+            stage_id="deblurring",
+            preset_settings=settings,
+            cli_command="render",
+            use_preset=True,
+            connection=connection,
+            image=image,
+            video=video,
+        )
+
+
+class VE_UpscaleStandard:
+    """Upscale (Standard) Vulkan shader processing feature node (Image & Video)."""
+
+    CATEGORY = CATEGORY
+    FUNCTION = "process"
+    RETURN_TYPES = ("IMAGE", "VIDEO")
+    RETURN_NAMES = ("image", "video")
+    OUTPUT_TOOLTIPS = ("Upscaled image (Image mode) or preview frame.", "Upscaled video (Video mode).")
+    DESCRIPTION = (
+        "Standard Vulkan shader upscaling (Performance, Performance Sharp, Quality, Quality Sharp) "
+        "for images and videos via VE_CLI.exe."
+    )
+    SEARCH_ALIASES = ["standard upscale", "upscale standard", "free upscale", "vulkan upscale"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Processing mode: Image or Video."}),
+                "variant": (
+                    STANDARD_UPSCALE_VARIANTS,
+                    {"default": "Performance", "tooltip": "Standard upscale quality/sharpness variant."},
+                ),
+                "intensity": (
+                    "FLOAT",
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Upscale shader intensity (0.0..2.0)."},
+                ),
+                "image_upscale_factor": (
+                    ["1×", "2×", "4×", "6×", "8×"],
+                    {"default": "2×", "tooltip": "Upscale factor (1x, 2x, 4x, 6x, 8x) for Image mode."},
+                ),
+                "video_upscale_mode": (
+                    ["Multiplier", "Target Resolution"],
+                    {"default": "Multiplier", "tooltip": "Video upscale sizing mode: Multiplier (2x/4x) or Target Resolution."},
+                ),
+                "video_multiplier": (
+                    ["2×", "4×"],
+                    {"default": "2×", "tooltip": "Video upscale multiplier (2x or 4x) when Video Upscale Mode is Multiplier."},
+                ),
+                "video_target_resolution": (
+                    list(AI_VIDEO_TARGET_MAP.keys()),
+                    {"default": "1920x1080 (Full HD)", "tooltip": "Target Output Resolution when Video Upscale Mode is Target Resolution."},
+                ),
+            },
+            "optional": _optional_media_inputs(),
+        }
+
+    def process(
+        self,
+        mode: str,
+        variant: str = "Performance",
+        intensity: float = 1.0,
+        image_upscale_factor: str = "2×",
+        video_upscale_mode: str = "Multiplier",
+        video_multiplier: str = "2×",
+        video_target_resolution: str = "1920x1080 (Full HD)",
+        connection: Optional[dict[str, Any]] = None,
+        image=None,
+        video=None,
+    ):
+        img_scale = AI_IMAGE_SCALE_MAP.get(image_upscale_factor, 2)
+        vid_scale = AI_VIDEO_SCALE_MAP.get(video_multiplier, 2)
+        vid_target = AI_VIDEO_TARGET_MAP.get(video_target_resolution, "1920x1080")
+        settings = {
+            "standard_image_upscale_mode": "Standard",
+            "standard_video_upscale_mode": "Standard",
+            "standard_image_upscale_variant": variant,
+            "standard_video_upscale_variant": variant,
+            "standard_image_upscale_intensity": float(intensity),
+            "standard_video_upscale_intensity": float(intensity),
+            "standard_image_upscale_multiplier": int(img_scale),
+            "standard_video_upscale_multiplier": int(vid_scale),
+            "standard_video_upscale_size_mode": video_upscale_mode,
+            "standard_video_upscale_target": vid_target,
+        }
+        stage_id = "visionnext" if mode == "Image" else "peakmagnetar"
+        return execute_ve_feature(
+            feature_name="Upscale (Standard)",
+            mode=mode,
+            stage_id=stage_id,
+            preset_settings=settings,
+            cli_command="render",
+            use_preset=True,
+            connection=connection,
+            image=image,
+            video=video,
+        )
+
+
+class VE_ReShade:
+    """ReShade post-processing feature node (Image & Video)."""
+
+    CATEGORY = CATEGORY
+    FUNCTION = "process"
+    RETURN_TYPES = ("IMAGE", "VIDEO")
+    RETURN_NAMES = ("image", "video")
+    OUTPUT_TOOLTIPS = ("ReShade-processed image (Image mode) or preview frame.", "ReShade-processed video (Video mode).")
+    DESCRIPTION = (
+        "Apply ReShade .ini presets and .fx shaders to images and videos with optional MoGe-2 AI depth "
+        "and AMD FidelityFX Optical Flow temporal stabilization via VE_CLI.exe."
+    )
+    SEARCH_ALIASES = ["reshade", "fx shader", "post processing", "moge"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Processing mode: Image or Video."}),
+                "reshade_preset": (
+                    "STRING",
+                    {"default": "", "multiline": False, "tooltip": "Path to a ReShade .ini preset file (leave empty for Visual Enhancer's default preset)."},
+                ),
+                "shader_search_paths": (
+                    "STRING",
+                    {"default": "", "multiline": False, "tooltip": "Optional shader (.fx/.fxh) search folder(s), separated by ';'."},
+                ),
+                "texture_search_paths": (
+                    "STRING",
+                    {"default": "", "multiline": False, "tooltip": "Optional texture/LUT search folder(s), separated by ';'."},
+                ),
+                "parameter_overrides": (
+                    "STRING",
+                    {"default": "", "multiline": True, "tooltip": "Optional parameter overrides (KEY=VALUE lines or JSON object)."},
+                ),
+                "mix": (
+                    "INT",
+                    {"default": 100, "min": 0, "max": 100, "step": 1, "display": "slider", "tooltip": "Blend factor % between source and ReShade output (0..100)."},
+                ),
+                "depth_mode": (
+                    ["Auto", "Off", "AI Depth"],
+                    {"default": "Auto", "tooltip": "Depth buffer mode (Auto, Off, or MoGe-2 AI Depth)."},
+                ),
+                "depth_resolution": (
+                    "INT",
+                    {"default": 1008, "min": 196, "max": 1008, "step": 14, "display": "slider", "tooltip": "AI depth resolution (multiple of 14, 196..1008)."},
+                ),
+                "temporal_stability": (
+                    ["Auto", "Quality", "Spatial Only (Off)"],
+                    {"default": "Auto", "tooltip": "Video temporal stabilization policy using AMD FidelityFX Optical Flow."},
+                ),
+                "temporal_strength": (
+                    "INT",
+                    {"default": 75, "min": 0, "max": 100, "step": 1, "display": "slider", "tooltip": "Video temporal stabilization strength % (0..100)."},
+                ),
+                "precision_policy": (
+                    ["Auto", "FP16", "8-bit sRGB Compatibility"],
+                    {"default": "Auto", "tooltip": "Internal shader surface precision policy."},
+                ),
+                "hdr_policy": (
+                    ["Auto", "HDR Aware", "SDR Adapter", "Reject Unsupported"],
+                    {"default": "Auto", "tooltip": "HDR handling policy for ReShade effects."},
+                ),
+                "preserve_alpha": (
+                    "BOOLEAN",
+                    {"default": True, "tooltip": "Preserve input alpha channel."},
+                ),
+                "deterministic_seed": (
+                    "INT",
+                    {"default": 0, "min": 0, "max": 65535, "step": 1, "display": "slider", "tooltip": "Deterministic seed for stochastic ReShade effects (0..65535)."},
+                ),
+            },
+            "optional": _optional_media_inputs(),
+        }
+
+    def process(
+        self,
+        mode: str,
+        reshade_preset: str = "",
+        shader_search_paths: str = "",
+        texture_search_paths: str = "",
+        parameter_overrides: str = "",
+        mix: int = 100,
+        depth_mode: str = "Auto",
+        depth_resolution: int = 1008,
+        temporal_stability: str = "Auto",
+        temporal_strength: int = 75,
+        precision_policy: str = "Auto",
+        hdr_policy: str = "Auto",
+        preserve_alpha: bool = True,
+        deterministic_seed: int = 0,
+        connection: Optional[dict[str, Any]] = None,
+        image=None,
+        video=None,
+    ):
+        preset_clean = reshade_preset.strip().strip('"')
+        shaders_clean = shader_search_paths.strip()
+        textures_clean = texture_search_paths.strip()
+        overrides_clean = parameter_overrides.strip()
+        # Snap depth_resolution to a valid multiple of 14 within [196, 1008]
+        snapped_depth_res = max(196, min(1008, int(round(int(depth_resolution) / 14.0) * 14)))
+        mix_clamped = max(0, min(100, int(mix)))
+        temp_strength_clamped = max(0, min(100, int(temporal_strength)))
+        seed_clamped = max(0, min(65535, int(deterministic_seed)))
+
+        settings = {
+            # Video ReShade settings
+            "reshade_preset_path": preset_clean,
+            "reshade_shader_search_paths": shaders_clean,
+            "reshade_texture_search_paths": textures_clean,
+            "reshade_parameter_overrides": overrides_clean,
+            "reshade_mix": mix_clamped,
+            "reshade_depth_mode": depth_mode,
+            "reshade_depth_resolution": snapped_depth_res,
+            "reshade_temporal_stability": temporal_stability,
+            "reshade_temporal_strength": temp_strength_clamped,
+            "reshade_precision_policy": precision_policy,
+            "reshade_hdr_policy": hdr_policy,
+            "reshade_preserve_alpha": bool(preserve_alpha),
+            "reshade_deterministic_seed": seed_clamped,
+            # Image ReShade settings
+            "reshade_image_configured": True,
+            "reshade_image_preset_path": preset_clean,
+            "reshade_image_shader_search_paths": shaders_clean,
+            "reshade_image_texture_search_paths": textures_clean,
+            "reshade_image_parameter_overrides": overrides_clean,
+            "reshade_image_mix": mix_clamped,
+            "reshade_image_depth_mode": depth_mode,
+            "reshade_image_depth_resolution": snapped_depth_res,
+            "reshade_image_precision_policy": precision_policy,
+            "reshade_image_hdr_policy": hdr_policy,
+            "reshade_image_preserve_alpha": bool(preserve_alpha),
+            "reshade_image_deterministic_seed": seed_clamped,
+        }
+        return execute_ve_feature(
+            feature_name="ReShade",
+            mode=mode,
+            stage_id="reshade",
+            preset_settings=settings,
+            cli_command="render",
+            use_preset=True,
+            connection=connection,
+            image=image,
+            video=video,
+        )
+
+
+class VE_Relight:
+    """Relight processing feature node (Image only - automatically locked to Image mode)."""
+
+    CATEGORY = CATEGORY
+    FUNCTION = "process"
+    RETURN_TYPES = ("IMAGE", "VIDEO")
+    RETURN_NAMES = ("image", "video")
+    OUTPUT_TOOLTIPS = ("Relit image output.", "Unused (Relight is Image-only).")
+    DESCRIPTION = (
+        "Relight images with 3 (Small), 5 (Standard), or 9 (Large) point lights and 30 studio/cinematic "
+        "lighting presets powered by MoGe-2 surface normals via VE_CLI.exe."
+    )
+    SEARCH_ALIASES = ["relight", "lighting", "studio light", "3d light", "moge"]
+    IMAGE_ONLY = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Locked to Image mode (Relight supports images only)."}),
+                "size_mode": (
+                    ["Small", "Standard", "Large"],
+                    {"default": "Small", "tooltip": "Active light count tier: Small (3 lights), Standard (5 lights), or Large (9 lights)."},
+                ),
+                "preset": (
+                    RELIGHT_PRESET_CHOICES,
+                    {"default": "Classic Portrait", "tooltip": "Lighting preset (Original, 10 Small, 10 Standard, 10 Large, or Custom)."},
+                ),
+                "intensity": (
+                    "INT",
+                    {"default": 50, "min": 0, "max": 100, "step": 1, "display": "slider", "tooltip": "Relighting intensity % (0..100)."},
+                ),
+                "target_x": (
+                    "FLOAT",
+                    {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01, "display": "slider", "tooltip": "Subject focus target X coordinate (0.0..1.0)."},
+                ),
+                "target_y": (
+                    "FLOAT",
+                    {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01, "display": "slider", "tooltip": "Subject focus target Y coordinate (0.0..1.0)."},
+                ),
+                "lights_json": (
+                    "STRING",
+                    {"default": "", "multiline": False, "tooltip": "Optional custom lights JSON override (leave empty to use the selected preset)."},
+                ),
+            },
+            "optional": _optional_media_inputs(),
+        }
+
+    def process(
+        self,
+        mode: str = "Image",
+        size_mode: str = "Small",
+        preset: str = "Classic Portrait",
+        intensity: int = 50,
+        target_x: float = 0.5,
+        target_y: float = 0.5,
+        lights_json: str = "",
+        connection: Optional[dict[str, Any]] = None,
+        image=None,
+        video=None,
+    ):
+        settings = {
+            "relight_size_mode": size_mode,
+            "relight_preset": preset,
+            "relight_intensity": max(0, min(100, int(intensity))),
+            "relight_target_x": max(0.0, min(1.0, float(target_x))),
+            "relight_target_y": max(0.0, min(1.0, float(target_y))),
+            "relight_show_overlay": False,
+            "relight_lights_json": lights_json.strip(),
+        }
+        return execute_ve_feature(
+            feature_name="Relight",
+            mode="Image",
+            stage_id="relight",
+            preset_settings=settings,
+            cli_command="render",
+            use_preset=True,
+            connection=connection,
+            image=image,
+            video=video,
+            image_only=True,
+        )
+
+
+class VE_GLSLShaders:
+    """GLSL Shaders processing feature node (Image & Video)."""
+
+    CATEGORY = CATEGORY
+    FUNCTION = "process"
+    RETURN_TYPES = ("IMAGE", "VIDEO")
+    RETURN_NAMES = ("image", "video")
+    OUTPUT_TOOLTIPS = ("Shader-processed image (Image mode) or preview frame.", "Shader-processed video (Video mode).")
+    DESCRIPTION = (
+        "Apply a local mpv/libplacebo .glsl shader to images and videos with configurable intensity and "
+        "output scaling via VE_CLI.exe."
+    )
+    SEARCH_ALIASES = ["glsl", "glsl shader", "mpv shader", "libplacebo", "anime4k"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Processing mode: Image or Video."}),
+                "shader_path": (
+                    "STRING",
+                    {"default": "", "multiline": False, "tooltip": "Path to a local mpv/libplacebo .glsl shader file."},
+                ),
+                "intensity": (
+                    "FLOAT",
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Shader blend intensity (0.0..2.0)."},
+                ),
+                "image_scale": (
+                    ["1×", "2×", "4×", "6×", "8×"],
+                    {"default": "1×", "tooltip": "Output scale factor (1x, 2x, 4x, 6x, 8x) for Image mode."},
+                ),
+                "video_size_mode": (
+                    ["Multiplier", "Target Resolution"],
+                    {"default": "Multiplier", "tooltip": "Video sizing mode: Multiplier (1x/2x/4x) or Target Resolution."},
+                ),
+                "video_scale": (
+                    ["1×", "2×", "4×"],
+                    {"default": "1×", "tooltip": "Video scale multiplier (1x, 2x, or 4x) when Video Size Mode is Multiplier."},
+                ),
+                "video_target_resolution": (
+                    list(AI_VIDEO_TARGET_MAP.keys()),
+                    {"default": "1920x1080 (Full HD)", "tooltip": "Target Output Resolution when Video Size Mode is Target Resolution."},
+                ),
+            },
+            "optional": _optional_media_inputs(),
+        }
+
+    def process(
+        self,
+        mode: str,
+        shader_path: str = "",
+        intensity: float = 1.0,
+        image_scale: str = "1×",
+        video_size_mode: str = "Multiplier",
+        video_scale: str = "1×",
+        video_target_resolution: str = "1920x1080 (Full HD)",
+        connection: Optional[dict[str, Any]] = None,
+        image=None,
+        video=None,
+    ):
+        clean_path = shader_path.strip().strip('"')
+        if not clean_path:
+            raise ValueError("[GLSL Shaders] Please specify a path to a local .glsl shader file in 'shader_path'.")
+        img_scale = AI_IMAGE_SCALE_MAP.get(image_scale, 1)
+        vid_scale = VIDEO_SCALE_WITH_1X_MAP.get(video_scale, 1)
+        vid_target = AI_VIDEO_TARGET_MAP.get(video_target_resolution, "1920x1080")
+
+        settings = {
+            "glsl_image_path": clean_path,
+            "glsl_video_path": clean_path,
+            "glsl_image_intensity": float(intensity),
+            "glsl_video_intensity": float(intensity),
+            "glsl_image_scale": int(img_scale),
+            "glsl_video_scale": int(vid_scale),
+            "glsl_video_size_mode": video_size_mode,
+            "glsl_video_target": vid_target,
+        }
+        return execute_ve_feature(
+            feature_name="GLSL Shaders",
+            mode=mode,
+            stage_id="glsl_shaders",
+            preset_settings=settings,
+            cli_command="render",
+            use_preset=True,
+            connection=connection,
+            image=image,
+            video=video,
+        )
+
+
 # ============================================================================
 # PAID (SUBSCRIPTION) PROCESSING FEATURE NODES (Listed at Bottom)
 # ============================================================================
@@ -1342,6 +1906,8 @@ class VE_DenoisingPaid:
         video=None,
     ):
         settings = {
+            "standard_image_denoise_mode": "AI Advanced",
+            "standard_video_denoise_mode": "AI Advanced",
             "denoise_image_translator": bool(noise_adaptation),
             "denoise_video_translator": bool(noise_adaptation),
         }
@@ -1385,11 +1951,15 @@ class VE_DeblurringPaid:
         image=None,
         video=None,
     ):
+        settings = {
+            "standard_image_deblur_mode": "AI Advanced",
+            "standard_video_deblur_mode": "AI Advanced",
+        }
         return execute_ve_feature(
             feature_name="Deblurring (Paid)",
             mode=mode,
             stage_id="deblurring",
-            preset_settings={},
+            preset_settings=settings,
             cli_command="render",
             use_preset=True,
             connection=connection,
@@ -1407,10 +1977,10 @@ class VE_UpscalePaid:
     RETURN_NAMES = ("image", "video")
     OUTPUT_TOOLTIPS = ("AI-upscaled image (Image mode) or preview frame.", "AI-upscaled video (Video mode).")
     DESCRIPTION = (
-        "AI Upscale (VisionNext, RazorNext, PeakMagnetar, OptiPulsar, Lucid, Lucid 2) for images and videos "
-        "via VE_CLI.exe. Requires an active Visual Enhancer subscription."
+        "AI Upscale (VisionNext, RazorNext, ResolveNext, Honed, PeakMagnetar, OptiPulsar, Lucid, Lucid 2) "
+        "for images and videos via VE_CLI.exe. Requires an active Visual Enhancer subscription."
     )
-    SEARCH_ALIASES = ["ai upscale", "visionnext", "razornext", "peakmagnetar", "optipulsar", "lucid"]
+    SEARCH_ALIASES = ["ai upscale", "visionnext", "razornext", "resolvenext", "honed", "peakmagnetar", "optipulsar", "lucid"]
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -1418,7 +1988,7 @@ class VE_UpscalePaid:
             "required": {
                 "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Processing mode: Image or Video."}),
                 "image_model": (
-                    ["VisionNext", "RazorNext", "PeakMagnetar", "OptiPulsar", "Lucid", "Lucid 2"],
+                    ["VisionNext", "RazorNext", "ResolveNext", "PeakMagnetar", "OptiPulsar", "Lucid", "Lucid 2"],
                     {"default": "VisionNext", "tooltip": "AI Upscale model for Image mode."},
                 ),
                 "image_upscale_factor": (
@@ -1426,16 +1996,16 @@ class VE_UpscalePaid:
                     {"default": "2×", "tooltip": "Upscale Factor (1x, 2x, 4x, 6x, 8x) for Image mode."},
                 ),
                 "video_model": (
-                    ["PeakMagnetar", "OptiPulsar", "RazorNext", "VisionNext"],
+                    ["PeakMagnetar", "OptiPulsar", "RazorNext", "VisionNext", "ResolveNext", "Honed"],
                     {"default": "PeakMagnetar", "tooltip": "AI Upscale model for Video mode."},
                 ),
                 "video_upscale_mode": (
                     ["Multiplier", "Target Resolution"],
-                    {"default": "Multiplier", "tooltip": "Video upscale sizing mode: Multiplier (2x/4x) or Target Resolution."},
+                    {"default": "Multiplier", "tooltip": "Video upscale sizing mode: Multiplier (2x/4x; 1x/2x/4x for Honed) or Target Resolution."},
                 ),
                 "video_multiplier": (
-                    ["2×", "4×"],
-                    {"default": "2×", "tooltip": "Video upscale multiplier (2x or 4x) when Video Upscale Mode is Multiplier."},
+                    ["1×", "2×", "4×"],
+                    {"default": "2×", "tooltip": "Video upscale multiplier (2x or 4x; 1x is supported by Honed) when Video Upscale Mode is Multiplier."},
                 ),
                 "video_target_resolution": (
                     list(AI_VIDEO_TARGET_MAP.keys()),
@@ -1473,6 +2043,18 @@ class VE_UpscalePaid:
                     "INT",
                     {"default": 0, "min": 0, "max": 100, "step": 1, "display": "slider", "tooltip": "Lucid / Lucid 2 Decompression (0..100)."},
                 ),
+                "resolvenext_imagination": (
+                    "INT",
+                    {"default": 4, "min": 0, "max": 8, "step": 1, "display": "slider", "tooltip": "ResolveNext creative detail generation (0..8; image default 4, video default 2)."},
+                ),
+                "honed_sharpness_mode": (
+                    ["Auto", "Manual"],
+                    {"default": "Auto", "tooltip": "Honed (Video) sharpness mode: Auto or Manual."},
+                ),
+                "honed_sharpness": (
+                    "INT",
+                    {"default": 0, "min": -100, "max": 100, "step": 1, "display": "slider", "tooltip": "Honed (Video) manual sharpness (-100..100) when Honed Sharpness Mode is Manual."},
+                ),
             },
             "optional": _optional_media_inputs(),
         }
@@ -1494,22 +2076,36 @@ class VE_UpscalePaid:
         lucid_deblur: int = 0,
         lucid_denoise: int = 0,
         lucid_decompression: int = 0,
+        resolvenext_imagination: int = 4,
+        honed_sharpness_mode: str = "Auto",
+        honed_sharpness: int = 0,
         connection: Optional[dict[str, Any]] = None,
         image=None,
         video=None,
     ):
         img_scale = AI_IMAGE_SCALE_MAP.get(image_upscale_factor, 2)
-        vid_scale = AI_VIDEO_SCALE_MAP.get(video_multiplier, 2)
+        vid_scale = VIDEO_SCALE_WITH_1X_MAP.get(video_multiplier, 2)
+        if mode == "Video" and video_upscale_mode == "Multiplier" and vid_scale == 1 and video_model != "Honed":
+            raise ValueError(
+                f"[Upscale (Paid)] 1× video multiplier is only supported by Honed. "
+                f"Select 2× or 4× for {video_model}, or switch Video Model to Honed."
+            )
         vid_target = AI_VIDEO_TARGET_MAP.get(video_target_resolution, "1920x1080")
         tile_int = 0 if tile_size == "auto" else int(tile_size)
         mem_int = -1 if memory_budget == "auto" else (0 if memory_budget == "unlimited" else int(memory_budget))
         gpu_clean = (upscale_gpu or "auto").strip() or "auto"
+        imagination_clamped = max(0, min(8, int(resolvenext_imagination)))
+        honed_sharp_clamped = max(-100, min(100, int(honed_sharpness)))
 
         settings = {
+            "standard_image_upscale_mode": "AI Advanced",
+            "standard_video_upscale_mode": "AI Advanced",
             "upscale_image_engine": "AI Upscale",
             "upscale_image_model": image_model,
             "upscale_image_visionnext_scale": float(img_scale),
             "upscale_image_razornext_scale": float(img_scale),
+            "upscale_image_resolvenext_scale": float(img_scale),
+            "upscale_image_resolvenext_imagination": imagination_clamped,
             "upscale_image_magnetar_scale": int(img_scale),
             "upscale_image_lucid_scale": int(img_scale),
             "upscale_image_lucid2_scale": int(img_scale),
@@ -1527,8 +2123,12 @@ class VE_UpscalePaid:
             "upscale_image_lucid2_decompression": int(lucid_decompression),
             "upscale_engine": video_model,
             "upscale_video_model": video_model,
+            "upscale_video_resolvenext_imagination": imagination_clamped,
+            "upscale_video_honed_scale": int(vid_scale),
+            "upscale_video_honed_sharpness_mode": honed_sharpness_mode,
+            "upscale_video_honed_sharpness": honed_sharp_clamped,
             "upscale_peakmagnetar_mode": video_upscale_mode,
-            "upscale_peakmagnetar_scale": int(vid_scale),
+            "upscale_peakmagnetar_scale": int(vid_scale if vid_scale in (2, 4) else 2),
             "upscale_peakmagnetar_target": vid_target,
         }
 
@@ -1643,6 +2243,12 @@ NODE_CLASS_MAPPINGS = {
     "VE_Coloring": VE_Coloring,
     "VE_Sharpening": VE_Sharpening,
     "VE_Grain": VE_Grain,
+    "VE_DenoisingStandard": VE_DenoisingStandard,
+    "VE_DeblurringStandard": VE_DeblurringStandard,
+    "VE_UpscaleStandard": VE_UpscaleStandard,
+    "VE_ReShade": VE_ReShade,
+    "VE_Relight": VE_Relight,
+    "VE_GLSLShaders": VE_GLSLShaders,
     # Paid Features (Subscription - moved to bottom)
     "VE_DenoisingPaid": VE_DenoisingPaid,
     "VE_DeblurringPaid": VE_DeblurringPaid,
@@ -1667,6 +2273,12 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "VE_Coloring": "Coloring",
     "VE_Sharpening": "Sharpening",
     "VE_Grain": "Grain",
+    "VE_DenoisingStandard": "Denoising (Standard)",
+    "VE_DeblurringStandard": "Deblurring (Standard)",
+    "VE_UpscaleStandard": "Upscale (Standard)",
+    "VE_ReShade": "ReShade",
+    "VE_Relight": "Relight",
+    "VE_GLSLShaders": "GLSL Shaders",
     # Paid Features (Subscription - moved to bottom)
     "VE_DenoisingPaid": "Denoising (Paid)",
     "VE_DeblurringPaid": "Deblurring (Paid)",

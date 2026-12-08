@@ -18,6 +18,12 @@ const VE_NODE_ORDER = [
     "VE_Coloring",
     "VE_Sharpening",
     "VE_Grain",
+    "VE_DenoisingStandard",
+    "VE_DeblurringStandard",
+    "VE_UpscaleStandard",
+    "VE_ReShade",
+    "VE_Relight",
+    "VE_GLSLShaders",
     // Paid (Subscription) Processing Features (Bottom)
     "VE_DenoisingPaid",
     "VE_DeblurringPaid",
@@ -35,6 +41,10 @@ const VE_VIDEO_ONLY_NODES = new Set([
     "VE_UpscaleLightweight",
     "VE_VideoFrameGeneration",
     "VE_FrameInterpolationPaid",
+]);
+
+const VE_IMAGE_ONLY_NODES = new Set([
+    "VE_Relight",
 ]);
 
 const MODE_DEPENDENT_WIDGETS = {
@@ -61,6 +71,28 @@ const MODE_DEPENDENT_WIDGETS = {
     VE_Grain: {
         videoOnly: ["animated_grain"],
     },
+    VE_UpscaleStandard: {
+        imageOnly: ["image_upscale_factor"],
+        videoOnly: [
+            "video_upscale_mode",
+            "video_multiplier",
+            "video_target_resolution",
+        ],
+    },
+    VE_ReShade: {
+        videoOnly: [
+            "temporal_stability",
+            "temporal_strength",
+        ],
+    },
+    VE_GLSLShaders: {
+        imageOnly: ["image_scale"],
+        videoOnly: [
+            "video_size_mode",
+            "video_scale",
+            "video_target_resolution",
+        ],
+    },
     VE_UpscalePaid: {
         imageOnly: [
             "image_model",
@@ -77,6 +109,8 @@ const MODE_DEPENDENT_WIDGETS = {
             "video_upscale_mode",
             "video_multiplier",
             "video_target_resolution",
+            "honed_sharpness_mode",
+            "honed_sharpness",
         ],
     },
 };
@@ -111,14 +145,18 @@ function applyNodeWidgetState(node) {
     }
 
     const isVideoOnly = VE_VIDEO_ONLY_NODES.has(comfyClass);
+    const isImageOnly = VE_IMAGE_ONLY_NODES.has(comfyClass);
     const modeWidget = node.widgets?.find((w) => w.name === "mode");
 
     if (isVideoOnly && modeWidget) {
         modeWidget.value = "Video";
         modeWidget.disabled = true;
+    } else if (isImageOnly && modeWidget) {
+        modeWidget.value = "Image";
+        modeWidget.disabled = true;
     }
 
-    const currentMode = isVideoOnly ? "Video" : modeWidget?.value || "Image";
+    const currentMode = isVideoOnly ? "Video" : isImageOnly ? "Image" : modeWidget?.value || "Image";
     const rules = MODE_DEPENDENT_WIDGETS[comfyClass] || {};
     const imageOnlySet = new Set(rules.imageOnly || []);
     const videoOnlySet = new Set(rules.videoOnly || []);
@@ -135,7 +173,7 @@ function applyNodeWidgetState(node) {
             continue;
         }
         if (w.name === "mode") {
-            w.disabled = isVideoOnly;
+            w.disabled = isVideoOnly || isImageOnly;
             continue;
         }
         if (imageOnlySet.has(w.name)) {
@@ -277,12 +315,18 @@ function initializeVeNode(node) {
             if (VE_VIDEO_ONLY_NODES.has(comfyClass)) {
                 modeWidget.value = "Video";
                 modeWidget.disabled = true;
+            } else if (VE_IMAGE_ONLY_NODES.has(comfyClass)) {
+                modeWidget.value = "Image";
+                modeWidget.disabled = true;
             }
             const origModeCallback = modeWidget.callback;
             modeWidget.callback = function (value, ...rest) {
                 if (VE_VIDEO_ONLY_NODES.has(comfyClass)) {
                     this.value = "Video";
                     value = "Video";
+                } else if (VE_IMAGE_ONLY_NODES.has(comfyClass)) {
+                    this.value = "Image";
+                    value = "Image";
                 }
                 if (origModeCallback) {
                     origModeCallback.call(this, value, ...rest);

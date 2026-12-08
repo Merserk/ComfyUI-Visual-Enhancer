@@ -35,7 +35,7 @@ All nodes will appear under the **`Visual Enhancer`** category.
 
 ### How It Works
 - **`Connection` Node**: Automatically detects `VE_CLI.exe` at its default location on open. For custom installs, enter the path in `ve_cli_path` or click **`Select VE_CLI.exe`** directly on the node to browse for it. Once verified, it selects the target GPU and activates all Visual Enhancer nodes.
-- **Unified `Image` / `Video` Modes**: Dual-mode nodes let you toggle `mode` between **`Image`** and **`Video`**, while video-only nodes automatically lock `mode` to **`Video`**. Chain them freely with native ComfyUI nodes (`Load Image`, `Preview Image`, `Save Image`, `Load Video`, `Save Video`).
+- **Unified `Image` / `Video` Modes**: Dual-mode nodes let you toggle `mode` between **`Image`** and **`Video`**, while single-mode nodes automatically lock `mode` to **`Video`** (or **`Image`** for **Relight**). Chain them freely with native ComfyUI nodes (`Load Image`, `Preview Image`, `Save Image`, `Load Video`, `Save Video`).
 
 ---
 
@@ -65,6 +65,12 @@ All nodes live under the **`Visual Enhancer`** menu category.
 | **Coloring** | `Image` / `Video` | 3D `.cube` LUT loader (`33`, `65`, `129` grid sizes) and parametric grading (Exposure, Contrast, Highlights, Shadows, Whites, Blacks, Midtones, Temperature, Tint, Hue Shift, Vibrance, Saturation). |
 | **Sharpening** | `Image` / `Video` | **AMD CAS** (Contrast Adaptive Sharpening) and **NVIDIA NIS** (Image Sharpening). |
 | **Grain** | `Image` / `Video` | Film grain synthesis with Amount, Size, Color Grain, Tonal Response, Seed, and temporal animation. |
+| **Denoising (Standard)** | `Image` / `Video` | Standard Vulkan shader denoising at native resolution with adjustable intensity (`0.0`–`2.0`). |
+| **Deblurring (Standard)** | `Image` / `Video` | Standard Vulkan shader deblurring at native resolution with adjustable intensity (`0.0`–`2.0`). |
+| **Upscale (Standard)** | `Image` / `Video` | Standard Vulkan shader upscaling (`Performance`, `Performance Sharp`, `Quality`, `Quality Sharp`) with `1x`–`8x` for images and `2x`/`4x` or Target Resolution up to `8K` for video. |
+| **ReShade** | `Image` / `Video` | Apply ReShade `.ini` presets and `.fx` shaders with optional **MoGe-2** AI depth, AMD FidelityFX Optical Flow temporal stabilization, mix, precision, and HDR controls. |
+| **Relight** | `Image` *(Locked)* | Relight images with 3 (**Small**), 5 (**Standard**), or 9 (**Large**) point lights, 30 studio/cinematic lighting presets, and optional custom lights JSON powered by **MoGe-2** surface normals. |
+| **GLSL Shaders** | `Image` / `Video` | Apply local mpv/libplacebo `.glsl` shaders with adjustable intensity (`0.0`–`2.0`) and output scaling (`1x`–`8x` for images; `1x`/`2x`/`4x` or Target Resolution up to `8K` for video). |
 
 ### Subscription Processing (`(Paid)`)
 
@@ -75,7 +81,7 @@ All nodes live under the **`Visual Enhancer`** menu category.
 | :--- | :--- | :--- |
 | **Denoising (Paid)** | `Image` / `Video` | **ClearMagnetar** AI Denoising with optional Noise Adaptation translator. |
 | **Deblurring (Paid)** | `Image` / `Video` | **FocusPulsar** AI Deblurring for images and videos. |
-| **Upscale (Paid)** | `Image` / `Video` | AI Upscaling with **VisionNext**, **RazorNext**, **PeakMagnetar**, **OptiPulsar**, **Lucid**, and **Lucid 2** (`1x`–`8x` for images; `2x`/`4x` or Target Resolution up to `8K` for video). |
+| **Upscale (Paid)** | `Image` / `Video` | AI Upscaling with **VisionNext**, **RazorNext**, **ResolveNext** (with Imagination `0`–`8`), **Honed** (Video `1x`/`2x`/`4x` with Auto/Manual sharpness), **PeakMagnetar**, **OptiPulsar**, **Lucid**, and **Lucid 2** (`1x`–`8x` for images; `2x`/`4x` or Target Resolution up to `8K` for video). |
 | **Frame Interpolation (Paid)** | `Video` *(Locked)* | **Glide** AI Frame Interpolation (`2x`–`8x` Multiplier or Target FPS) with scene-cut detection. |
 
 ---
@@ -85,7 +91,7 @@ All nodes live under the **`Visual Enhancer`** menu category.
 Ready-to-run workflows are included in [`example_workflows/`](example_workflows/) and automatically appear in ComfyUI's built-in **Workflow Templates** (Free workflows first, `(Paid)` workflows at the bottom).
 
 <details>
-<summary><strong>Single-Feature Showcases (14 Workflows)</strong> — <code>1 Feature = 1 Workflow</code></summary>
+<summary><strong>Single-Feature Showcases (20 Workflows)</strong> — <code>1 Feature = 1 Workflow</code></summary>
 
 | # | Workflow File | Pipeline |
 | :-: | :--- | :--- |
@@ -103,6 +109,12 @@ Ready-to-run workflows are included in [`example_workflows/`](example_workflows/
 | 12 | `12_Coloring.json` | `Load Image` → `Coloring` → `Save Image` |
 | 13 | `13_Sharpening.json` | `Load Image` → `Sharpening` → `Save Image` |
 | 14 | `14_Grain.json` | `Load Image` → `Grain` → `Save Image` |
+| 18 | `18_Denoising_Standard.json` | `Load Image` → `Denoising (Standard)` → `Save Image` |
+| 19 | `19_Deblurring_Standard.json` | `Load Image` → `Deblurring (Standard)` → `Save Image` |
+| 20 | `20_Upscale_Standard.json` | `Load Image` → `Upscale (Standard)` → `Save Image` |
+| 21 | `21_ReShade.json` | `Load Image` → `ReShade` → `Save Image` |
+| 22 | `22_Relight.json` | `Load Image` → `Relight` → `Save Image` |
+| 23 | `23_GLSL_Shaders.json` | `Load Image` → `GLSL Shaders` → `Save Image` |
 
 </details>
 
@@ -122,11 +134,11 @@ Ready-to-run workflows are included in [`example_workflows/`](example_workflows/
 
 | # | Workflow File | Pipeline |
 | :-: | :--- | :--- |
-| 18 | `18_Denoising (Paid).json` | `Load Image` → `Denoising (Paid)` → `Save Image` |
-| 19 | `19_Deblurring (Paid).json` | `Load Image` → `Deblurring (Paid)` → `Save Image` |
-| 20 | `20_Upscale (Paid).json` | `Load Image` → `Upscale (Paid)` → `Save Image` |
-| 21 | `21_Frame_Interpolation (Paid).json` | `Load Video` → `Frame Interpolation (Paid)` → `Save Video` |
-| 22 | `22_Combo_Full_AI_Restoration_and_Upscale (Paid).json` | `Load Image` → `Denoising (Paid)` → `Deblurring (Paid)` → `Upscale (Paid)` → `Coloring` → `Sharpening` → `Save Image` |
+| 24 | `24_Denoising (Paid).json` | `Load Image` → `Denoising (Paid)` → `Save Image` |
+| 25 | `25_Deblurring (Paid).json` | `Load Image` → `Deblurring (Paid)` → `Save Image` |
+| 26 | `26_Upscale (Paid).json` | `Load Image` → `Upscale (Paid)` → `Save Image` |
+| 27 | `27_Frame_Interpolation (Paid).json` | `Load Video` → `Frame Interpolation (Paid)` → `Save Video` |
+| 28 | `28_Combo_Full_AI_Restoration_and_Upscale (Paid).json` | `Load Image` → `Denoising (Paid)` → `Deblurring (Paid)` → `Upscale (Paid)` → `Coloring` → `Sharpening` → `Save Image` |
 
 </details>
 

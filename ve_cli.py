@@ -36,6 +36,8 @@ CONFIG_PATH = PACKAGE_DIR / "ve_config.json"
 DEFAULT_INSTALL_DIR = Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\Visual Enhancer"))
 DEFAULT_CLI_PATH = DEFAULT_INSTALL_DIR / "VE_CLI.exe"
 
+DEFAULT_SCHEMA_VERSION = 51
+
 _STATE_LOCK = threading.Lock()
 _CONNECTION_CACHE: dict[str, Any] = {
     "cli_path": "",
@@ -46,7 +48,7 @@ _CONNECTION_CACHE: dict[str, Any] = {
     "fsr_adapters": [],
     "supported_commands": set(),
     "supported_options": {},
-    "schema_version": 47,
+    "schema_version": DEFAULT_SCHEMA_VERSION,
     "message": "Not checked",
 }
 
@@ -167,7 +169,7 @@ def _probe_cli_capabilities(cli_path: str) -> tuple[set[str], dict[str, set[str]
                     commands.add(cmd_name)
 
     if not commands:
-        commands = {"render", "reconstruct", "upscale", "interpolate", "devices"}
+        commands = {"render", "reconstruct", "reshade", "upscale", "interpolate", "devices"}
 
     for cmd in commands:
         cmd_opts: set[str] = set()
@@ -289,7 +291,7 @@ def check_connection(custom_path: Optional[str] = None, force: bool = False) -> 
             "devices": [],
             "fsr_adapters": [],
             "supported_commands": [],
-            "schema_version": 47,
+            "schema_version": DEFAULT_SCHEMA_VERSION,
             "message": err_msg,
         }
 
@@ -404,7 +406,7 @@ def get_active_connection(connection: Optional[dict[str, Any]] = None) -> dict[s
             return {
                 "cli_path": status["cli_path"],
                 "gpu": str(connection.get("gpu", "auto") or "auto"),
-                "schema_version": status.get("schema_version", 47),
+                "schema_version": status.get("schema_version", DEFAULT_SCHEMA_VERSION),
                 "supported_commands": set(status.get("supported_commands", [])),
                 "supported_options": _CONNECTION_CACHE.get("supported_options", {}),
             }
@@ -420,7 +422,7 @@ def get_active_connection(connection: Optional[dict[str, Any]] = None) -> dict[s
     return {
         "cli_path": status["cli_path"],
         "gpu": "auto",
-        "schema_version": status.get("schema_version", 47),
+        "schema_version": status.get("schema_version", DEFAULT_SCHEMA_VERSION),
         "supported_commands": set(status.get("supported_commands", [])),
         "supported_options": _CONNECTION_CACHE.get("supported_options", {}),
     }
@@ -446,10 +448,10 @@ def _negotiate_schema_version(
 ) -> int:
     """Discover a compatible preset schema_version for older or newer Visual Enhancer releases."""
     candidates = [initial_version]
-    for v in range(47, 0, -1):
+    for v in range(DEFAULT_SCHEMA_VERSION, 0, -1):
         if v not in candidates:
             candidates.append(v)
-    for v in range(48, 80):
+    for v in range(DEFAULT_SCHEMA_VERSION + 1, 100):
         if v not in candidates:
             candidates.append(v)
 
@@ -613,6 +615,7 @@ def execute_ve_feature(
     image: Optional[torch.Tensor] = None,
     video: Optional[Any] = None,
     video_only: bool = False,
+    image_only: bool = False,
     force_hdr_video: bool = False,
 ) -> tuple[torch.Tensor, Any]:
     """Execute a Visual Enhancer feature through VE_CLI.exe for Image or Video mode."""
@@ -623,7 +626,12 @@ def execute_ve_feature(
     supported_options = conn["supported_options"]
     schema_version = conn["schema_version"]
 
-    effective_mode = "Video" if video_only else mode
+    if video_only:
+        effective_mode = "Video"
+    elif image_only:
+        effective_mode = "Image"
+    else:
+        effective_mode = mode
     if effective_mode not in ("Image", "Video"):
         effective_mode = "Video" if video_only else "Image"
 

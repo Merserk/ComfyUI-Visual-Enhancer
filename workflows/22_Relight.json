@@ -75,15 +75,15 @@
     },
     {
       "id": 3,
-      "type": "VE_UpscalePaid",
-      "title": "Upscale (Paid)",
+      "type": "VE_Relight",
+      "title": "Relight",
       "pos": [
         480,
         120
       ],
       "size": [
         380,
-        480
+        300
       ],
       "flags": {},
       "order": 2,
@@ -120,24 +120,16 @@
         }
       ],
       "properties": {
-        "Node name for S&R": "VE_UpscalePaid"
+        "Node name for S&R": "VE_Relight"
       },
       "widgets_values": [
         "Image",
-        "VisionNext",
-        "2×",
-        "PeakMagnetar",
-        "Multiplier",
-        "2×",
-        "1920x1080 (Full HD)",
-        "auto",
-        "auto",
-        "auto",
-        "auto",
-        0,
-        0,
-        0,
-        0
+        "Small",
+        "Classic Portrait",
+        50,
+        0.5,
+        0.5,
+        ""
       ]
     },
     {
@@ -167,7 +159,7 @@
         "Node name for S&R": "SaveImage"
       },
       "widgets_values": [
-        "VE_Paid_Upscale"
+        "VE_Relight"
       ]
     }
   ],
