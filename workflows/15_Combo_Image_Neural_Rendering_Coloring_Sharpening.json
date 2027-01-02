@@ -85,7 +85,7 @@
       ],
       "size": [
         360,
-        460
+        640
       ],
       "flags": {},
       "order": 2,
@@ -139,7 +139,14 @@
         "",
         "Standard",
         false,
-        false
+        false,
+        true,
+        false,
+        0.8,
+        "Bidirectional",
+        false,
+        "",
+        "Replace"
       ]
     },
     {

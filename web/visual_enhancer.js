@@ -20,6 +20,8 @@ const VE_NODE_ORDER = [
     "VE_Grain",
     "VE_DenoisingStandard",
     "VE_DeblurringStandard",
+    "VE_DebandingStandard",
+    "VE_DeflickeringStandard",
     "VE_UpscaleStandard",
     "VE_ReShade",
     "VE_Relight",
@@ -40,6 +42,7 @@ const VE_VIDEO_ONLY_NODES = new Set([
     "VE_VideoSuperResolution",
     "VE_UpscaleLightweight",
     "VE_VideoFrameGeneration",
+    "VE_DeflickeringStandard",
     "VE_FrameInterpolationPaid",
 ]);
 
@@ -50,6 +53,7 @@ const VE_IMAGE_ONLY_NODES = new Set([
 const MODE_DEPENDENT_WIDGETS = {
     VE_DLSSNeuralRendering: {
         videoOnly: [
+            "temporal_stabilization",
             "optical_flow_quality",
             "external_motion_vectors",
             "external_flow_path",

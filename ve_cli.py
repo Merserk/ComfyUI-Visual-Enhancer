@@ -36,7 +36,9 @@ CONFIG_PATH = PACKAGE_DIR / "ve_config.json"
 DEFAULT_INSTALL_DIR = Path(os.path.expandvars(r"%LOCALAPPDATA%\Programs\Visual Enhancer"))
 DEFAULT_CLI_PATH = DEFAULT_INSTALL_DIR / "VE_CLI.exe"
 
-DEFAULT_SCHEMA_VERSION = 51
+DEFAULT_SCHEMA_VERSION = 53
+
+_CLI_SWITCHES = {"--json", "--quiet", "--dry-run", "--recursive", "--skip-black-bars"}
 
 _STATE_LOCK = threading.Lock()
 _CONNECTION_CACHE: dict[str, Any] = {
@@ -644,14 +646,16 @@ def execute_ve_feature(
         while i < len(cli_extra_args):
             token = cli_extra_args[i]
             if token.startswith("--"):
+                is_switch = token in _CLI_SWITCHES
+                has_value = (not is_switch) and i + 1 < len(cli_extra_args) and not cli_extra_args[i + 1].startswith("--")
                 if not cmd_opts or token in cmd_opts:
                     filtered_extra_args.append(token)
-                    if i + 1 < len(cli_extra_args) and not cli_extra_args[i + 1].startswith("--"):
+                    if has_value:
                         filtered_extra_args.append(cli_extra_args[i + 1])
                         i += 2
                         continue
                 else:
-                    if i + 1 < len(cli_extra_args) and not cli_extra_args[i + 1].startswith("--"):
+                    if has_value:
                         i += 2
                         continue
             else:

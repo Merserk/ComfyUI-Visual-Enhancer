@@ -140,6 +140,20 @@ LUT_RES_MAP = {
     "129³": 129,
 }
 
+MASK_BLEND_MODE_MAP = {
+    "Replace": 0,
+    "Average": 1,
+    "Min": 2,
+    "Max": 3,
+}
+
+ONE_X_VIDEO_MODELS = {
+    "Honed",
+    "MotionNext",
+    "ResolveNext",
+    "ResolveNext Lite",
+}
+
 
 def _optional_media_inputs() -> dict[str, Any]:
     return {
@@ -237,11 +251,11 @@ class VE_DLSSNeuralRendering:
                 ),
                 "local_tone_strength": (
                     "FLOAT",
-                    {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05, "display": "slider", "tooltip": "Local Tone Strength (0..1)."},
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Local Tone Strength (--tone 0..2)."},
                 ),
                 "local_structure_strength": (
                     "FLOAT",
-                    {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05, "display": "slider", "tooltip": "Local Structure Strength (0..1)."},
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Local Structure Strength (--structure 0..2)."},
                 ),
                 "automatic_mask": (
                     "BOOLEAN",
@@ -249,7 +263,7 @@ class VE_DLSSNeuralRendering:
                 ),
                 "skin_structure_strength": (
                     "FLOAT",
-                    {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05, "display": "slider", "tooltip": "Skin Structure Strength when Automatic Mask is active (0..1)."},
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Skin Structure Strength when Automatic Mask is active (--skin 0..2)."},
                 ),
                 "optical_flow_quality": (
                     ["High", "Medium", "Low"],
@@ -269,6 +283,34 @@ class VE_DLSSNeuralRendering:
                 ),
                 "flip_x": ("BOOLEAN", {"default": False, "tooltip": "Flip external motion vector X axis."}),
                 "flip_y": ("BOOLEAN", {"default": False, "tooltip": "Flip external motion vector Y axis."}),
+                "protect_graphics": (
+                    "BOOLEAN",
+                    {"default": True, "tooltip": "Protect flat text and title cards from neural darkening (--protect-graphics 0|1)."},
+                ),
+                "skip_black_bars": (
+                    "BOOLEAN",
+                    {"default": False, "tooltip": "Skip letterbox/pillarbox black bars during Neural Rendering (--skip-black-bars)."},
+                ),
+                "grade_preservation": (
+                    "FLOAT",
+                    {"default": 0.8, "min": 0.0, "max": 1.0, "step": 0.05, "display": "slider", "tooltip": "Preserve original lighting and color grade (--grade-preservation 0..1)."},
+                ),
+                "temporal_stabilization": (
+                    ["Off", "Standard", "Bidirectional"],
+                    {"default": "Bidirectional", "tooltip": "Video residual temporal stabilization (--temporal-stabilization off|standard|bidirectional)."},
+                ),
+                "external_control_mask": (
+                    "BOOLEAN",
+                    {"default": False, "tooltip": "Enable external control mask image or per-frame mask sequence folder."},
+                ),
+                "control_mask_path": (
+                    "STRING",
+                    {"default": "", "multiline": False, "tooltip": "Optional control mask image path or per-frame mask sequence folder (--mask PATH)."},
+                ),
+                "mask_blend_mode": (
+                    ["Replace", "Average", "Min", "Max"],
+                    {"default": "Replace", "tooltip": "How the external control mask combines with Automatic Mask (--mask-blend 0..3)."},
+                ),
             },
             "optional": _optional_media_inputs(),
         }
@@ -290,6 +332,13 @@ class VE_DLSSNeuralRendering:
         vector_format: str = "Standard",
         flip_x: bool = False,
         flip_y: bool = False,
+        protect_graphics: bool = True,
+        skip_black_bars: bool = False,
+        grade_preservation: float = 0.8,
+        temporal_stabilization: str = "Bidirectional",
+        external_control_mask: bool = False,
+        control_mask_path: str = "",
+        mask_blend_mode: str = "Replace",
         connection: Optional[dict[str, Any]] = None,
         image=None,
         video=None,
@@ -298,6 +347,11 @@ class VE_DLSSNeuralRendering:
         preset_letter = "a" if nr_preset.endswith("A") else "b"
         ext_flow_clean = external_flow_path.strip().strip('"')
         ext_flow_active = bool(external_motion_vectors and ext_flow_clean)
+        mask_clean = control_mask_path.strip().strip('"')
+        mask_active = bool(external_control_mask and mask_clean)
+        mask_blend_int = MASK_BLEND_MODE_MAP.get(mask_blend_mode, 0)
+        effective_automask = False if (mask_active and mask_blend_int == 0) else bool(automatic_mask)
+        grade_clamped = max(0.0, min(1.0, float(grade_preservation)))
 
         settings = {
             "nr_style": nr_style,
@@ -306,8 +360,13 @@ class VE_DLSSNeuralRendering:
             "nr_passes": int(nr_passes),
             "local_tone_strength": float(local_tone_strength),
             "local_structure_strength": float(local_structure_strength),
-            "automatic_mask": bool(automatic_mask),
+            "automatic_mask": effective_automask,
             "skin_structure_strength": float(skin_structure_strength),
+            "nr_protect_graphics": bool(protect_graphics),
+            "nr_skip_black_bars": bool(skip_black_bars),
+            "nr_grade_preservation": grade_clamped,
+            "nr_temporal_stabilization": temporal_stabilization,
+            "nr_mask_blend_mode": mask_blend_int,
             "nr_optical_flow_quality": optical_flow_quality,
             "nr_external_flow_enabled": ext_flow_active,
             "nr_external_flow_path": ext_flow_clean if ext_flow_active else "",
@@ -322,7 +381,37 @@ class VE_DLSSNeuralRendering:
             style_num,
             "--strength",
             f"{float(nr_intensity):.4g}",
+            "--nr-passes",
+            str(int(nr_passes)),
+            "--tone",
+            f"{float(local_tone_strength):.4g}",
+            "--structure",
+            f"{float(local_structure_strength):.4g}",
+            "--skin",
+            f"{float(skin_structure_strength):.4g}",
+            "--automask",
+            "1" if effective_automask else "0",
+            "--grade-preservation",
+            f"{grade_clamped:.4g}",
+            "--protect-graphics",
+            "1" if protect_graphics else "0",
         ]
+        if mode == "Video":
+            cli_args.extend([
+                "--flow-quality",
+                optical_flow_quality.lower(),
+                "--temporal-stabilization",
+                temporal_stabilization.lower(),
+            ])
+        if mask_active:
+            cli_args.extend([
+                "--mask",
+                mask_clean,
+                "--mask-blend",
+                str(mask_blend_int),
+            ])
+        if skip_black_bars:
+            cli_args.append("--skip-black-bars")
         return execute_ve_feature(
             feature_name="DLSS Neural Rendering",
             mode=mode,
@@ -1458,6 +1547,108 @@ class VE_DeblurringStandard:
         )
 
 
+class VE_DebandingStandard:
+    """Debanding (Standard) Vulkan shader processing feature node (Image & Video)."""
+
+    CATEGORY = CATEGORY
+    FUNCTION = "process"
+    RETURN_TYPES = ("IMAGE", "VIDEO")
+    RETURN_NAMES = ("image", "video")
+    OUTPUT_TOOLTIPS = ("Debanded image (Image mode) or preview frame.", "Debanded video (Video mode).")
+    DESCRIPTION = "Standard Vulkan shader debanding at native resolution with adjustable intensity via VE_CLI.exe."
+    SEARCH_ALIASES = ["deband", "debanding", "debanding standard", "banding", "vulkan deband"]
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Processing mode: Image or Video."}),
+                "intensity": (
+                    "FLOAT",
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Debanding intensity (0.0..2.0)."},
+                ),
+            },
+            "optional": _optional_media_inputs(),
+        }
+
+    def process(
+        self,
+        mode: str,
+        intensity: float = 1.0,
+        connection: Optional[dict[str, Any]] = None,
+        image=None,
+        video=None,
+    ):
+        settings = {
+            "standard_image_deband_mode": "Standard",
+            "standard_video_deband_mode": "Standard",
+            "standard_image_deband_intensity": float(intensity),
+            "standard_video_deband_intensity": float(intensity),
+        }
+        return execute_ve_feature(
+            feature_name="Debanding (Standard)",
+            mode=mode,
+            stage_id="debanding",
+            preset_settings=settings,
+            cli_command="render",
+            use_preset=True,
+            connection=connection,
+            image=image,
+            video=video,
+        )
+
+
+class VE_DeflickeringStandard:
+    """Deflickering (Standard) Vulkan shader processing feature node (Video only - automatically locked to Video mode)."""
+
+    CATEGORY = CATEGORY
+    FUNCTION = "process"
+    RETURN_TYPES = ("IMAGE", "VIDEO")
+    RETURN_NAMES = ("image", "video")
+    OUTPUT_TOOLTIPS = ("Preview frame.", "Deflickered video output.")
+    DESCRIPTION = "Standard Vulkan shader deflickering for videos at native resolution with adjustable intensity via VE_CLI.exe."
+    SEARCH_ALIASES = ["deflicker", "deflickering", "deflickering standard", "flicker", "vulkan deflicker"]
+    VIDEO_ONLY = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "mode": (["Image", "Video"], {"default": "Video", "tooltip": "Locked to Video mode (Deflickering supports video only)."}),
+                "intensity": (
+                    "FLOAT",
+                    {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05, "display": "slider", "tooltip": "Deflickering intensity (0.0..2.0)."},
+                ),
+            },
+            "optional": _optional_media_inputs(),
+        }
+
+    def process(
+        self,
+        mode: str,
+        intensity: float = 1.0,
+        connection: Optional[dict[str, Any]] = None,
+        image=None,
+        video=None,
+    ):
+        settings = {
+            "standard_video_deflicker_mode": "Standard",
+            "standard_video_deflicker_intensity": float(intensity),
+        }
+        return execute_ve_feature(
+            feature_name="Deflickering (Standard)",
+            mode="Video",
+            stage_id="deflickering",
+            preset_settings=settings,
+            cli_command="render",
+            use_preset=True,
+            connection=connection,
+            image=image,
+            video=video,
+            video_only=True,
+        )
+
+
 class VE_UpscaleStandard:
     """Upscale (Standard) Vulkan shader processing feature node (Image & Video)."""
 
@@ -1977,10 +2168,11 @@ class VE_UpscalePaid:
     RETURN_NAMES = ("image", "video")
     OUTPUT_TOOLTIPS = ("AI-upscaled image (Image mode) or preview frame.", "AI-upscaled video (Video mode).")
     DESCRIPTION = (
-        "AI Upscale (VisionNext, RazorNext, ResolveNext, Honed, PeakMagnetar, OptiPulsar, Lucid, Lucid 2) "
-        "for images and videos via VE_CLI.exe. Requires an active Visual Enhancer subscription."
+        "AI Upscale (VisionNext, RazorNext, ResolveNext, ResolveNext Lite, MotionNext, Honed, "
+        "PeakMagnetar, OptiPulsar, Lucid, Lucid 2) for images and videos via VE_CLI.exe. "
+        "Requires an active Visual Enhancer subscription."
     )
-    SEARCH_ALIASES = ["ai upscale", "visionnext", "razornext", "resolvenext", "honed", "peakmagnetar", "optipulsar", "lucid"]
+    SEARCH_ALIASES = ["ai upscale", "visionnext", "razornext", "resolvenext", "resolvenext lite", "motionnext", "honed", "peakmagnetar", "optipulsar", "lucid"]
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -1988,24 +2180,24 @@ class VE_UpscalePaid:
             "required": {
                 "mode": (["Image", "Video"], {"default": "Image", "tooltip": "Processing mode: Image or Video."}),
                 "image_model": (
-                    ["VisionNext", "RazorNext", "ResolveNext", "PeakMagnetar", "OptiPulsar", "Lucid", "Lucid 2"],
+                    ["VisionNext", "RazorNext", "ResolveNext", "ResolveNext Lite", "MotionNext", "PeakMagnetar", "OptiPulsar", "Lucid", "Lucid 2"],
                     {"default": "VisionNext", "tooltip": "AI Upscale model for Image mode."},
                 ),
                 "image_upscale_factor": (
                     ["1×", "2×", "4×", "6×", "8×"],
-                    {"default": "2×", "tooltip": "Upscale Factor (1x, 2x, 4x, 6x, 8x) for Image mode."},
+                    {"default": "2×", "tooltip": "Upscale Factor (1x, 2x, 4x, 6x, 8x; MotionNext supports 1x, 2x, 4x) for Image mode."},
                 ),
                 "video_model": (
-                    ["PeakMagnetar", "OptiPulsar", "RazorNext", "VisionNext", "ResolveNext", "Honed"],
+                    ["PeakMagnetar", "OptiPulsar", "RazorNext", "VisionNext", "ResolveNext", "ResolveNext Lite", "Honed", "MotionNext"],
                     {"default": "PeakMagnetar", "tooltip": "AI Upscale model for Video mode."},
                 ),
                 "video_upscale_mode": (
                     ["Multiplier", "Target Resolution"],
-                    {"default": "Multiplier", "tooltip": "Video upscale sizing mode: Multiplier (2x/4x; 1x/2x/4x for Honed) or Target Resolution."},
+                    {"default": "Multiplier", "tooltip": "Video upscale sizing mode: Multiplier (2x/4x; 1x/2x/4x for Honed, MotionNext, ResolveNext, ResolveNext Lite) or Target Resolution."},
                 ),
                 "video_multiplier": (
                     ["1×", "2×", "4×"],
-                    {"default": "2×", "tooltip": "Video upscale multiplier (2x or 4x; 1x is supported by Honed) when Video Upscale Mode is Multiplier."},
+                    {"default": "2×", "tooltip": "Video upscale multiplier (2x or 4x; 1x is supported by Honed, MotionNext, ResolveNext, and ResolveNext Lite) when Video Upscale Mode is Multiplier."},
                 ),
                 "video_target_resolution": (
                     list(AI_VIDEO_TARGET_MAP.keys()),
@@ -2045,7 +2237,7 @@ class VE_UpscalePaid:
                 ),
                 "resolvenext_imagination": (
                     "INT",
-                    {"default": 4, "min": 0, "max": 8, "step": 1, "display": "slider", "tooltip": "ResolveNext creative detail generation (0..8; image default 4, video default 2)."},
+                    {"default": 4, "min": 0, "max": 8, "step": 1, "display": "slider", "tooltip": "ResolveNext / ResolveNext Lite creative detail generation (0..8; image default 4, video default 2)."},
                 ),
                 "honed_sharpness_mode": (
                     ["Auto", "Manual"],
@@ -2054,6 +2246,10 @@ class VE_UpscalePaid:
                 "honed_sharpness": (
                     "INT",
                     {"default": 0, "min": -100, "max": 100, "step": 1, "display": "slider", "tooltip": "Honed (Video) manual sharpness (-100..100) when Honed Sharpness Mode is Manual."},
+                ),
+                "motionnext_mode": (
+                    ["Fast", "Detail"],
+                    {"default": "Fast", "tooltip": "MotionNext model mode (Fast or Detail)."},
                 ),
             },
             "optional": _optional_media_inputs(),
@@ -2079,16 +2275,22 @@ class VE_UpscalePaid:
         resolvenext_imagination: int = 4,
         honed_sharpness_mode: str = "Auto",
         honed_sharpness: int = 0,
+        motionnext_mode: str = "Fast",
         connection: Optional[dict[str, Any]] = None,
         image=None,
         video=None,
     ):
         img_scale = AI_IMAGE_SCALE_MAP.get(image_upscale_factor, 2)
         vid_scale = VIDEO_SCALE_WITH_1X_MAP.get(video_multiplier, 2)
-        if mode == "Video" and video_upscale_mode == "Multiplier" and vid_scale == 1 and video_model != "Honed":
+        if mode == "Image" and image_model == "MotionNext" and img_scale not in (1, 2, 4):
             raise ValueError(
-                f"[Upscale (Paid)] 1× video multiplier is only supported by Honed. "
-                f"Select 2× or 4× for {video_model}, or switch Video Model to Honed."
+                "[Upscale (Paid)] MotionNext supports 1×, 2×, or 4× in Image mode. "
+                "Select 1×, 2×, or 4×, or choose a different Image Model."
+            )
+        if mode == "Video" and video_upscale_mode == "Multiplier" and vid_scale == 1 and video_model not in ONE_X_VIDEO_MODELS:
+            raise ValueError(
+                f"[Upscale (Paid)] 1× video multiplier is only supported by Honed, MotionNext, ResolveNext, and ResolveNext Lite. "
+                f"Select 2× or 4× for {video_model}, or switch Video Model."
             )
         vid_target = AI_VIDEO_TARGET_MAP.get(video_target_resolution, "1920x1080")
         tile_int = 0 if tile_size == "auto" else int(tile_size)
@@ -2096,6 +2298,8 @@ class VE_UpscalePaid:
         gpu_clean = (upscale_gpu or "auto").strip() or "auto"
         imagination_clamped = max(0, min(8, int(resolvenext_imagination)))
         honed_sharp_clamped = max(-100, min(100, int(honed_sharpness)))
+        motionnext_img_scale = int(img_scale if img_scale in (1, 2, 4) else 2)
+        motionnext_mode_val = "Detail" if motionnext_mode == "Detail" else "Fast"
 
         settings = {
             "standard_image_upscale_mode": "AI Advanced",
@@ -2106,6 +2310,10 @@ class VE_UpscalePaid:
             "upscale_image_razornext_scale": float(img_scale),
             "upscale_image_resolvenext_scale": float(img_scale),
             "upscale_image_resolvenext_imagination": imagination_clamped,
+            "upscale_image_resolvenextlite_scale": float(img_scale),
+            "upscale_image_resolvenextlite_imagination": imagination_clamped,
+            "upscale_image_motionnext_scale": motionnext_img_scale,
+            "upscale_image_motionnext_mode": motionnext_mode_val,
             "upscale_image_magnetar_scale": int(img_scale),
             "upscale_image_lucid_scale": int(img_scale),
             "upscale_image_lucid2_scale": int(img_scale),
@@ -2123,7 +2331,12 @@ class VE_UpscalePaid:
             "upscale_image_lucid2_decompression": int(lucid_decompression),
             "upscale_engine": video_model,
             "upscale_video_model": video_model,
+            "upscale_video_resolvenext_scale": int(vid_scale),
             "upscale_video_resolvenext_imagination": imagination_clamped,
+            "upscale_video_resolvenextlite_scale": int(vid_scale),
+            "upscale_video_resolvenextlite_imagination": imagination_clamped,
+            "upscale_video_motionnext_scale": int(vid_scale),
+            "upscale_video_motionnext_mode": motionnext_mode_val,
             "upscale_video_honed_scale": int(vid_scale),
             "upscale_video_honed_sharpness_mode": honed_sharpness_mode,
             "upscale_video_honed_sharpness": honed_sharp_clamped,
@@ -2245,6 +2458,8 @@ NODE_CLASS_MAPPINGS = {
     "VE_Grain": VE_Grain,
     "VE_DenoisingStandard": VE_DenoisingStandard,
     "VE_DeblurringStandard": VE_DeblurringStandard,
+    "VE_DebandingStandard": VE_DebandingStandard,
+    "VE_DeflickeringStandard": VE_DeflickeringStandard,
     "VE_UpscaleStandard": VE_UpscaleStandard,
     "VE_ReShade": VE_ReShade,
     "VE_Relight": VE_Relight,
@@ -2275,6 +2490,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "VE_Grain": "Grain",
     "VE_DenoisingStandard": "Denoising (Standard)",
     "VE_DeblurringStandard": "Deblurring (Standard)",
+    "VE_DebandingStandard": "Debanding (Standard)",
+    "VE_DeflickeringStandard": "Deflickering (Standard)",
     "VE_UpscaleStandard": "Upscale (Standard)",
     "VE_ReShade": "ReShade",
     "VE_Relight": "Relight",
