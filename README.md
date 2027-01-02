@@ -92,8 +92,7 @@ All nodes live under the **`Visual Enhancer`** menu category.
 
 Ready-to-run workflows are included in [`example_workflows/`](example_workflows/) and automatically appear in ComfyUI's built-in **Workflow Templates** (Free workflows first, `(Paid)` workflows at the bottom).
 
-<details>
-<summary><strong>Single-Feature Showcases (22 Workflows)</strong> — <code>1 Feature = 1 Workflow</code></summary>
+### Single-Feature Showcases (22 Workflows) — `1 Feature = 1 Workflow`
 
 | # | Workflow File | Pipeline |
 | :-: | :--- | :--- |
@@ -120,10 +119,7 @@ Ready-to-run workflows are included in [`example_workflows/`](example_workflows/
 | 24 | `24_Debanding_Standard.json` | `Load Image` → `Debanding (Standard)` → `Save Image` |
 | 25 | `25_Deflickering_Standard.json` | `Load Video` → `Deflickering (Standard)` → `Save Video` |
 
-</details>
-
-<details>
-<summary><strong>Multi-Feature Combination Pipelines (3 Workflows)</strong></summary>
+### Multi-Feature Combination Pipelines (3 Workflows)
 
 | # | Workflow File | Pipeline |
 | :-: | :--- | :--- |
@@ -131,10 +127,7 @@ Ready-to-run workflows are included in [`example_workflows/`](example_workflows/
 | 16 | `16_Combo_Image_Ray_Reconstruction_DLSS_SR_Grain.json` | `Load Image` → `DLSS Ray Reconstruction` → `DLSS Super Resolution` → `Grain` → `Save Image` |
 | 17 | `17_Combo_Video_RTX_Upscale_DLSS_Frame_Gen_HDR.json` | `Load Video` → `RTX Video Super Resolution` → `DLSS Frame Generation` → `RTX Video HDR` → `Save Video` |
 
-</details>
-
-<details>
-<summary><strong>Subscription Workflows (5 Workflows — <code>(Paid)</code>)</strong></summary>
+### Subscription Workflows (5 Workflows — `(Paid)`)
 
 | # | Workflow File | Pipeline |
 | :-: | :--- | :--- |
@@ -143,8 +136,6 @@ Ready-to-run workflows are included in [`example_workflows/`](example_workflows/
 | 28 | `28_Upscale (Paid).json` | `Load Image` → `Upscale (Paid)` → `Save Image` |
 | 29 | `29_Frame_Interpolation (Paid).json` | `Load Video` → `Frame Interpolation (Paid)` → `Save Video` |
 | 30 | `30_Combo_Full_AI_Restoration_and_Upscale (Paid).json` | `Load Image` → `Denoising (Paid)` → `Deblurring (Paid)` → `Upscale (Paid)` → `Coloring` → `Sharpening` → `Save Image` |
-
-</details>
 
 ---
 
